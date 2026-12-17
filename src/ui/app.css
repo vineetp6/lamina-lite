@@ -1,0 +1,117 @@
+:root {
+  --bg: #1e1f22;
+  --panel: #2b2d31;
+  --panel-2: #33363b;
+  --text: #e6e6e6;
+  --muted: #9a9ca3;
+  --accent: #0a84ff;
+  --border: #3d4046;
+  color-scheme: dark;
+  font: 13px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--text); overflow: hidden; }
+
+button, select, input, textarea {
+  font: inherit;
+  color: var(--text);
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+button { padding: 3px 8px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: 0.45; cursor: default; }
+input[type='number'] { width: 64px; }
+input[type='color'] { padding: 0; width: 32px; height: 24px; }
+label { display: inline-flex; gap: 4px; align-items: center; }
+
+.app {
+  display: grid;
+  grid-template-columns: 44px 1fr 300px;
+  grid-template-rows: 40px 1fr;
+  grid-template-areas: 'top top top' 'tools stage side';
+  height: 100%;
+}
+
+.topbar {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  overflow-x: auto;
+}
+.brand { margin-right: 8px; }
+.sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
+.grow { flex: 1; }
+.zoom, .mode, .file { color: var(--muted); }
+.mode { border: 1px solid var(--border); border-radius: 8px; padding: 0 6px; font-size: 11px; }
+
+.toolbar {
+  grid-area: tools;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 4px;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+}
+.toolbar button { width: 36px; height: 34px; font-size: 16px; padding: 0; }
+.toolbar button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+.stage { grid-area: stage; position: relative; overflow: hidden; background: #3a3c41; }
+.stage canvas { display: block; touch-action: none; cursor: default; }
+.stage canvas.tool-pen, .stage canvas.tool-direct { cursor: crosshair; }
+.stage canvas.tool-rect, .stage canvas.tool-ellipse, .stage canvas.tool-line, .stage canvas.tool-polygon { cursor: crosshair; }
+.stage canvas.tool-text { cursor: text; }
+.stage canvas.tool-hand { cursor: grab; }
+.hint {
+  position: absolute; left: 8px; bottom: 8px; right: 8px;
+  color: var(--muted); font-size: 12px; pointer-events: none;
+  text-shadow: 0 1px 2px #000;
+}
+.toast {
+  position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+  background: #111; border: 1px solid var(--border); padding: 6px 12px; border-radius: 6px;
+  box-shadow: 0 4px 12px #0008; max-width: 80%;
+}
+
+.sidebar {
+  grid-area: side;
+  overflow-y: auto;
+  background: var(--panel);
+  border-left: 1px solid var(--border);
+}
+.sidebar details { border-bottom: 1px solid var(--border); padding: 4px 8px 8px; }
+.sidebar summary { cursor: pointer; font-weight: 600; padding: 4px 0; user-select: none; }
+.sidebar details > div, .sidebar details > form { display: flex; flex-direction: column; gap: 6px; }
+.sidebar .actions { flex-direction: row !important; flex-wrap: wrap; gap: 4px; margin-top: 6px; align-items: center; }
+.sidebar ul { list-style: none; margin: 0; padding: 0; }
+.sidebar li { padding: 2px 0; }
+.text-edit { width: 100%; resize: vertical; }
+.export-error, [role='alert'] { color: #ff6b6b; }
+
+.save-as {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px 20px;
+  width: min(440px, 92vw);
+  box-shadow: 0 12px 40px #000a;
+}
+.save-as::backdrop { background: #0008; }
+.save-as h2 { margin: 0 0 12px; font-size: 16px; }
+.save-as form { display: flex; flex-direction: column; gap: 10px; }
+.save-as .field { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+.save-as .field span { color: var(--muted); font-size: 12px; }
+.save-as input, .save-as select { padding: 5px 6px; }
+.save-as .note { margin: 0; color: var(--muted); font-size: 12px; }
+.save-as .buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.save-as .primary { background: var(--accent); border-color: var(--accent); color: #fff; }

@@ -1,0 +1,123 @@
+name: Release (Windows)
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    env:
+      TARGET: x86_64-pc-windows-msvc
+      # Binary name = [package].name in src-tauri/Cargo.toml
+      BIN_NAME: lamina-lite.exe
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js (LTS)
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - name: Setup Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Test web app
+        run: npm test
+
+      - name: Build Tauri app + NSIS installer
+        run: npx tauri build --target x86_64-pc-windows-msvc --bundles nsis
+
+      - name: Assemble release artifacts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $release = "src-tauri/target/$env:TARGET/release"
+          $out = "release-artifacts"
+          New-Item -ItemType Directory -Force $out | Out-Null
+
+          # 1) NSIS installer
+          $setup = Get-ChildItem "$release/bundle/nsis/*-setup.exe" | Select-Object -First 1
+          if (-not $setup) { throw "NSIS installer not found in $release/bundle/nsis" }
+          $setupOut = "$out/Lamina-Lite-windows-x64-setup.exe"
+          Copy-Item $setup.FullName $setupOut
+
+          # 2) Standalone portable exe
+          $exe = Join-Path $release $env:BIN_NAME
+          if (-not (Test-Path $exe)) { throw "App executable not found: $exe" }
+          Copy-Item $exe "$out/Lamina-Lite-portable.exe"
+
+          # 3) Extract-and-run ZIP: exe (+ any DLLs), installer copy, README
+          $stage = "staging/Lamina-Lite"
+          if (Test-Path staging) { Remove-Item -Recurse -Force staging }
+          New-Item -ItemType Directory -Force "$stage/installer" | Out-Null
+          Copy-Item $exe "$stage/Lamina-Lite.exe"
+          Get-ChildItem "$release/*.dll" -ErrorAction SilentlyContinue | Copy-Item -Destination $stage
+          Copy-Item $setupOut "$stage/installer/Lamina-Lite-windows-x64-setup.exe"
+
+          $readme = @(
+            'Lamina Lite for Windows (x64)'
+            '============================='
+            ''
+            '1. Extract this ZIP first (right-click > Extract All). Do not run the app from inside the ZIP.'
+            ''
+            '2. Choose one:'
+            '   - Portable: double-click Lamina-Lite.exe to run it directly. Nothing is installed.'
+            '   - Install:  run installer\Lamina-Lite-windows-x64-setup.exe. It installs for the'
+            '               current user only (no admin rights) and adds a Start menu entry.'
+            ''
+            'Requirements'
+            '  Microsoft Edge WebView2 Runtime. It is preinstalled on current Windows 10 and 11.'
+            '  If the portable app shows a blank window or does not start, install it from'
+            '  https://developer.microsoft.com/microsoft-edge/webview2/ (the installer does this'
+            '  automatically if it is missing).'
+            ''
+            'Windows SmartScreen'
+            '  These builds are not code-signed, so Windows may show "Windows protected your PC".'
+            '  Click "More info", then "Run anyway".'
+            ''
+            'Uninstall'
+            '  Installed copy: Settings > Apps > Installed apps > Lamina Lite > Uninstall.'
+            '  Portable copy:  delete the extracted folder.'
+          )
+          Set-Content -Path "$stage/README-Windows.txt" -Value $readme -Encoding utf8
+
+          Compress-Archive -Path $stage -DestinationPath "$out/Lamina-Lite-windows-x64.zip" -Force
+
+          Write-Host "Release artifacts:"
+          Get-ChildItem $out | ForEach-Object {
+            "{0,-40} {1,8:N2} MB" -f $_.Name, ($_.Length / 1MB)
+          }
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lamina-Lite-windows-x64
+          path: release-artifacts/*
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release-artifacts/Lamina-Lite-windows-x64-setup.exe
+            release-artifacts/Lamina-Lite-portable.exe
+            release-artifacts/Lamina-Lite-windows-x64.zip
